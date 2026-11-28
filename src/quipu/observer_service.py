@@ -878,6 +878,12 @@ class ObserverHandler(BaseHTTPRequestHandler):
                     "proposals": brain_kv.kv_get_json("entirety:mesh_flow:proposals", {}) or {},
                     "magic": brain_kv.kv_get_json("entirety:mesh_flow:magic", {}) or {},
                 })
+            elif parsed.path == "/ueqgm_proofs":
+                # The 2026 proofs and claims as UEQGM information-theory relations on QUIPU's own
+                # scales, each with its status; only certified results are counted (read-only;
+                # src/quipu/ueqgm_proofs.py).
+                from . import brain_kv
+                self._send_json(200, brain_kv.kv_get_json("entirety:ueqgm_proofs:latest", {}) or {})
             elif parsed.path == "/deepmap":
                 # Deep MESH pathways with their information-theoretic account per hop and per path
                 # (Shannon, GARD resolvability, magic, positron/CPT, spikes, infodynamics), as last
@@ -928,6 +934,7 @@ class ObserverHandler(BaseHTTPRequestHandler):
                         "bond_shear_chain": True,
                         "mesh_flow_shadow_edges": True,
                         "deepmap_information_pathways": True,
+                        "ueqgm_proof_relations": True,
                         "vnn_bathymetry": True,
                         "mesh_slm_inference": True,
                     },
@@ -944,6 +951,7 @@ class ObserverHandler(BaseHTTPRequestHandler):
                         "bond_shear": "/bond_shear",
                         "mesh_flow": "/mesh_flow",
                         "deepmap": "/deepmap",
+                        "ueqgm_proofs": "/ueqgm_proofs",
                         "bathymetry": "/bathymetry",
                         "guidance": "/guidance?source=...",
                         "entirety": "/entirety",

@@ -4,6 +4,23 @@ All notable changes to **Supply Chain Architect** are documented here. Versions
 follow [Semantic Versioning](https://semver.org). The single source of
 truth for the version number is `src/quipu/_version.py`.
 
+## [0.84.0] - 2026-11-28
+
+The 2026 proofs and claims become UEQGM information-theory relations, gated by status.
+
+### Added
+- `src/quipu/ueqgm_proofs.py`, with each relation registered in `UEQGM_MATH_MAP` and its status in the note:
+  - **Arithmetic:** the Riemann Hypothesis gives prime residual bits ≤ log₂(√x ln x / 8π), about half the bits of x. GRH for Dirichlet L-functions gives the per-class residual bits.
+  - **Fluid:** the Navier–Stokes blowup claims give the Kolmogorov resolution bits against the grid.
+  - **Complexity:** ω = 9/4 gives the work bits and the saving against 2.371339; the ETH refutation gives the search bits; VP ≠ VNP gives the permanent-vs-determinant gap, the algebraic shadow of magic.
+- **Counting.** Only the Lean-certified results (RH, GRH) are counted. The forced NS result is posted; the unforced NS, ETH, VP ≠ VNP and exact-ω results are claimed. All are computed and published with their status and an `informative` flag.
+- **Published** every self-organising step after the DeepMap at `entirety:ueqgm_proofs:latest`, on QUIPU's own scales. Served at `GET /ueqgm_proofs` and listed on `/capabilities`.
+- `docs/UEQGM_PROOFS_2026.md`; 10 tests, including the RH and GRH bounds checked on real primes up to 2·10⁵.
+
+### Not changed
+- Nothing uses these numbers to decide or learn.
+- Primary papers were not reachable; statuses come from reporting found on 2026-11-28.
+
 ## [0.83.0] - 2026-11-27
 
 DeepMap pathways are connected to Perceptopoly's supernova events, both ways.

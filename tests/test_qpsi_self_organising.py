@@ -440,3 +440,6 @@ def test_mesh_flow_runs_after_the_cells_and_proposes_only(isolated):
     assert {"entirety:mesh_flow:latest", "entirety:mesh_flow:proposals"} <= keys
     dm = a["self_organising"].get("deepmap")
     assert dm is not None and "error" not in dm, dm
+    pr = a["self_organising"].get("ueqgm_proofs")
+    assert pr is not None and "error" not in pr, pr
+    assert pr["counted"] == ["grh_dirichlet", "riemann_hypothesis"]
