@@ -208,3 +208,16 @@ def test_run_proposes_shadow_tokens_with_their_pathway_magic(cn):
         assert t["status"] == "proposed" and t["realisation"].startswith("none")
         assert t["pathway"] and 0.0 <= t["pathway"]["held"] <= 1.0
     assert all(e["pathway"] for e in props["edges"])
+
+
+def test_flow_reports_the_kolmogorov_resolution_of_its_physical_field(cn):
+    out = MF.run(cn, pressures=P1, axes=AXES, observer=0.5, now=1.0)
+    res = out["resolution"]
+    assert res["grid_bits"] == pytest.approx(6.0)                          # 8x8 grid: 3 bits per axis
+    assert res["needed_bits"] >= 0.0 and res["deficit_bits"] == pytest.approx(
+        max(0.0, res["needed_bits"] - res["grid_bits"]), abs=1e-6)
+    assert "kolmogorov_scale" not in res
+    vnn = json.loads(cn.execute("SELECT value FROM brain_kv WHERE key='entirety:vnn:latest'").fetchone()[0])
+    from src.quipu.ueqgm_proofs import kolmogorov_resolution_bits
+    ref = kolmogorov_resolution_bits(vnn["effective_nu_phys"], vnn["physical"]["enstrophy"], grid=8)
+    assert res["needed_bits"] == pytest.approx(ref["needed_bits"], abs=1e-6)

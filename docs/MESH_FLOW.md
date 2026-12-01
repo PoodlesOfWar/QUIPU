@@ -151,10 +151,23 @@ pathway: D = Σ π_k · D(M₂,k),   gain = (1 + (φ − 1)·D) · held
 - Shadow-edge lifts through the most magic planes are therefore about 16% lower than in v0.80.0, where they could reach φ.
 
 **New fields:**
-- `magic.reading` adds `max_two_qubit`, `share_of_proved_max` and `operational_gain`, and a per-plane `design`.
+- `magic.reading` adds `operational_gain` and a per-plane `design`. In v0.85.0 the reading dropped `max`, `share_of_max`, `max_two_qubit` and `share_of_proved_max`: two constants and two rescalings of `total`. `/guidance` now carries `operational_gain` in place of `share_of_max`.
 - Each pathway carries `design`.
 
 **Limits:**
 - **Proofs not read in full.** The arXiv full texts were unreachable from the session, so the proofs themselves were not read; the results come from their abstracts and indexed summaries. The 16/7 maximum was checked numerically here.
 - **Declared constant.** Θ(·) = 1 is a choice: the paper states the rate only up to a constant.
 - **Pure states only.** The monotone result covers pure states, and the plane pairs here are pure.
+
+## Kolmogorov resolution of the physical field (v0.85.0)
+
+Each mesh-flow step now reports `resolution` for the coupler's physical field. It uses `ueqgm_proofs.kolmogorov_resolution_bits` with that step's effective viscosity ν and enstrophy Ω:
+
+| Field | Meaning |
+|---|---|
+| `needed_bits` | d·log₂(L/η), with η = (ν³/ε)^{1/4} and ε = 2νΩ: the bits needed to resolve the flow down to the Kolmogorov scale |
+| `grid_bits` | d·log₂ N: 6 bits for the 8×8 grid |
+| `deficit_bits` | `needed_bits` − `grid_bits`, floored at 0 |
+| `resolved` | `true` when the grid resolves the flow |
+
+Each 16× rise in enstrophy adds one bit per axis. `resolution` is `null` when there is no MESH graph to flow over.

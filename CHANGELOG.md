@@ -4,6 +4,28 @@ All notable changes to **Supply Chain Architect** are documented here. Versions
 follow [Semantic Versioning](https://semver.org). The single source of
 truth for the version number is `src/quipu/_version.py`.
 
+## [0.85.0] - 2026-12-01
+
+The superfluous relations and fields are removed. What remains either reads a live quantity or is kept as mathematics.
+
+### Changed
+- **Kolmogorov resolution is live.** Each mesh-flow step reports `resolution` for the VNN coupler's physical field: `needed_bits`, `grid_bits`, `deficit_bits` and `resolved`.
+- **The RH prime-residual bound stays in `UEQGM_MATH_MAP` as mathematics.** It is no longer published each step, because its value depends only on x.
+- **`/guidance` `magic`** carries `operational_gain` in place of `share_of_max`.
+
+### Removed
+- **From `ueqgm_proofs`:**
+  - the GRH progression bound: vacuous at QUIPU's scale, and its constant was a choice, not a proved bound;
+  - the ω, ETH and VP ≠ VNP relations: QUIPU does no dense matrix products, the ETH relation returned n, and the VP ≠ VNP one was a constant;
+  - the per-step publication `entirety:ueqgm_proofs:latest` and `GET /ueqgm_proofs`, with their `/capabilities` entries;
+  - the summed "counted" bits.
+- **From the DeepMap path account:** `delivered_bits`, `landauer_j` and `info_mass_kg`, all fixed multiples of the surprisal, and the temperature parameter.
+- **From the magic reading:** `max`, `share_of_max`, `max_two_qubit` and `share_of_proved_max`, which were constants and rescalings of `total`.
+
+### Not changed
+- The seven results' statuses are kept in `RESULTS` and in `docs/UEQGM_PROOFS_2026.md`.
+- Proposals, gains and rankings are unchanged.
+
 ## [0.84.0] - 2026-11-28
 
 The 2026 proofs and claims become UEQGM information-theory relations, gated by status.

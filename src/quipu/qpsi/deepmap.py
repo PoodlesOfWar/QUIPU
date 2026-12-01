@@ -16,8 +16,6 @@ aspect composes along the path by the rule its theory gives:
 | magic | plane mix π ∝ \\|e_v − e_u\\| (the direction travelled), M₂ = Σ π_k M₂,k from ``entirety:mesh_flow:magic`` | M₂ is additive over tensor products, so it adds; stabilizer purity 2^{−M₂} multiplies; the monotone floor is the smallest hop (Leone & Bittel) |
 | design | — | D = (1 − Π 2^{−M₂}) / (1 − (7/16)^L), normalised at L hops of the proved two-qubit maximum |
 | positron / CPT | held share and asymmetry of the hop's planes | held multiplies (every hop must be held); asymmetry is the largest |
-| spikes (poADAM vs rADAM) | — | delivered bits = surprisal · S(Δ)/φ, the mesh flow's stability number |
-| infodynamics | — | Landauer energy k_B T ln2 per bit and its mass-energy equivalent E/c² (Vopson's mass–energy–information principle, contested) |
 
 Path gain g = (1 + (φ − 1)·D) · held ∈ [0, φ].
 
@@ -61,16 +59,13 @@ BEAM: int = 3
 FANOUT: int = 16
 MAX_SEEDS: int = 8
 MAX_PATHS: int = 16
-K_BOLTZMANN: float = 1.380649e-23
-C_LIGHT: float = 299_792_458.0
-TEMPERATURE_K: float = 300.0
 PURITY_AT_MAX: float = 7.0 / 16.0
 SUPERNOVA_TAU_S: float = 1800.0
 SUPERNOVA_WINDOW_S: float = 3600.0
 SUPERNOVA_KAPPA: float = 2.0
 PATHS_PER_NPC: int = 3
 MAX_NPCS_OUT: int = 32
-_TINY: frozenset = frozenset({"landauer_j", "info_mass_kg", "probability"})
+_TINY: frozenset = frozenset({"probability"})
 
 
 def _kv_set(cn: sqlite3.Connection, key: str, value: Any) -> None:
@@ -135,8 +130,7 @@ def hop_magic(planes: Sequence[float], plane_magic: Mapping[str, Mapping]) -> di
 
 # ---------------------------------------------------------------- path composition
 
-def compose(hops: Sequence[Mapping[str, Any]], *, stability_number: float = PHI,
-            temperature_k: float = TEMPERATURE_K) -> dict[str, Any]:
+def compose(hops: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
     """Fold per-hop aspects into the path's information account (see module table)."""
     L = len(hops)
     if L == 0:
@@ -151,8 +145,6 @@ def compose(hops: Sequence[Mapping[str, Any]], *, stability_number: float = PHI,
         purity *= 2.0 ** (-max(0.0, h["magic"]))
         held *= h["held"]
     design = min(1.0, (1.0 - purity) / (1.0 - PURITY_AT_MAX ** L))
-    s = min(PHI, max(0.0, float(stability_number)))
-    energy = K_BOLTZMANN * float(temperature_k) * math.log(2.0) * surprisal
     planes = [sum(h["planes"][k] for h in hops) / L for k in range(7)]
     return {
         "hops": L,
@@ -167,9 +159,6 @@ def compose(hops: Sequence[Mapping[str, Any]], *, stability_number: float = PHI,
         "design": design,
         "held": held,
         "cpt_asymmetry": max(h["cpt_asymmetry"] for h in hops),
-        "delivered_bits": surprisal * s / PHI,
-        "landauer_j": energy,
-        "info_mass_kg": energy / (C_LIGHT * C_LIGHT),
         "gain": (1.0 + (PHI - 1.0) * design) * held,
         "plane": AXES[max(range(7), key=lambda k: planes[k])],
         "planes": [round(x, 6) for x in planes],
@@ -337,7 +326,7 @@ def connect_supernova(paths: list[dict], npcs: Sequence[Mapping[str, Any]]) -> l
             "age_s": round(n["age_s"], 3), "weight": round(n["weight"], 9), "plane": n["plane"],
             "paths": [{"tokens": p["tokens"], "alignment": round(a, 9), "score": round(sc, 9),
                        "plane": p["plane"], "gain": p["gain"], "expansion_gain": p["expansion_gain"],
-                       "surprisal_bits": p["surprisal_bits"], "delivered_bits": p["delivered_bits"],
+                       "surprisal_bits": p["surprisal_bits"],
                        "magic": p["magic"], "held": p["held"], "shadow_hops": p["shadow_hops"]}
                       for sc, a, p in scored[:PATHS_PER_NPC] if sc > 0.0],
         })
@@ -346,8 +335,7 @@ def connect_supernova(paths: list[dict], npcs: Sequence[Mapping[str, Any]]) -> l
 
 # ---------------------------------------------------------------- the map
 
-def build(cn: sqlite3.Connection, *, now: Optional[float] = None,
-          temperature_k: float = TEMPERATURE_K, max_paths: int = MAX_PATHS) -> dict[str, Any]:
+def build(cn: sqlite3.Connection, *, now: Optional[float] = None, max_paths: int = MAX_PATHS) -> dict[str, Any]:
     """Build and publish the DeepMap from the MESH graph and the mesh flow's latest readings."""
     now = time.time() if now is None else float(now)
     plane_magic = (_kv_get(cn, "entirety:mesh_flow:magic", {}) or {}).get("planes") or {}
@@ -373,7 +361,7 @@ def build(cn: sqlite3.Connection, *, now: Optional[float] = None,
         if key in seen:
             continue
         seen.add(key)
-        acc = compose(hops, stability_number=stability, temperature_k=temperature_k)
+        acc = compose(hops)
         paths.append({"tokens": list(key), **{k: (round(v, 9) if isinstance(v, float) and k not in _TINY else v)
                                               for k, v in acc.items()}})
     npcs, ignored = supernova_events(cn, now)
@@ -388,14 +376,12 @@ def build(cn: sqlite3.Connection, *, now: Optional[float] = None,
         "seed_from": seed_from,
         "seeds": len(seeds),
         "stability_number": stability,
-        "temperature_k": temperature_k,
         "paths": paths,
         "by_plane": by_plane,
         "totals": {
             "surprisal_bits": round(sum(p["surprisal_bits"] for p in paths), 9),
             "interstitial_bits": round(sum(p["interstitial_bits"] for p in paths), 9),
             "magic": round(sum(p["magic"] for p in paths), 9),
-            "info_mass_kg": sum(p["info_mass_kg"] for p in paths),
         },
         "supernova": {"fresh": len(npcs), "ignored": ignored,
                       "pressure": round(sum(p["supernova"] for p in paths) / len(paths), 9) if paths else 0.0,

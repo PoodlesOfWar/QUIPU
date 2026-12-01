@@ -55,7 +55,7 @@ def test_reading_weights_planes_and_attributes_sources():
     assert r["planes"]["perception"]["matter"] == r["planes"]["perception"]["antimatter"]
     assert r["total"] == pytest.approx(math.log2(1.5) / 7, abs=1e-6)
     assert r["by_source"] == {"perceptopoly": r["planes"]["perception"]["magic"], "bakugo": 0.0}
-    assert 0.0 <= r["share_of_max"] <= 1.0
+    assert "share_of_max" not in r and "share_of_proved_max" not in r     # duplicates of total: removed
 
 
 def test_bad_inputs():
@@ -162,7 +162,7 @@ def test_monotone_under_free_operations_local_cliffords_leave_magic_unchanged():
 
 def test_reading_reports_proved_max_share_and_design_per_plane():
     r = M.reading({"brain": M.P_AT_MAX}, {"brain": math.pi / 4}, weights=[1] * 7)
-    assert r["max_two_qubit"] == pytest.approx(math.log2(16 / 7), abs=1e-6)
+    assert M.MAX_TWO_QUBIT_MAGIC == pytest.approx(math.log2(16 / 7))
     assert r["planes"]["brain"]["design"] == pytest.approx((1 / 3) / (9 / 16), abs=1e-6)
     assert r["planes"]["vision"]["design"] == 0.0
     assert r["operational_gain"] == pytest.approx(M.operational_gain(r["total"]), abs=1e-6)

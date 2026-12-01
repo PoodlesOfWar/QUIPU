@@ -214,10 +214,7 @@ def reading(pressures: Mapping[str, float], phases: Optional[Mapping[str, float]
         asym = max(asym, abs(m_bar - m))
     for rec in planes.values():
         rec["design"] = round(design_indistinguishability(rec["magic"]), 9)
-    out = {"planes": planes, "total": round(total, 6), "max": round(MAX_PAIR_MAGIC, 6),
-           "share_of_max": round(total / MAX_PAIR_MAGIC, 6),
-           "max_two_qubit": round(MAX_TWO_QUBIT_MAGIC, 6),
-           "share_of_proved_max": round(total / MAX_TWO_QUBIT_MAGIC, 6),
+    out = {"planes": planes, "total": round(total, 6),
            "operational_gain": round(operational_gain(total), 9),
            "positron": {**{k: (v if k in ("n_bar", "ground_probability") else round(v, 6)) for k, v in cyc.items()},
                         "source": "one-positron quantum cyclotron, PRL 137, 173001"},

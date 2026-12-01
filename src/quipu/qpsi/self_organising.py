@@ -267,7 +267,7 @@ def after_step(summary: dict, *, flags: Flags | None = None, cfg: SomnConfig | N
                         cn.execute("RELEASE SAVEPOINT qpsi_mesh_flow")
                         out["mesh_flow"] = {k: mf[k] for k in ("delta", "stability_number", "spikes", "latent",
                                                                "shadow_this_step", "proposed", "proposed_tokens",
-                                                               "magic", "pathway_magic")}
+                                                               "magic", "pathway_magic", "resolution")}
                         # The DeepMap: deep MESH pathways from the shadow tokens, each hop carrying the
                         # flow's information aspects (writes only entirety:deepmap:*).
                         if os.environ.get(DEEPMAP_ENV, "1").strip() != "0":
@@ -281,13 +281,6 @@ def after_step(summary: dict, *, flags: Flags | None = None, cfg: SomnConfig | N
                                 out["deepmap"] = {"error": str(exc)}
                             else:
                                 cn.execute("RELEASE SAVEPOINT qpsi_deepmap")
-                                try:
-                                    from .. import ueqgm_proofs
-                                    pr = ueqgm_proofs.publish(cn, now=now)
-                                    out["ueqgm_proofs"] = {"counted": pr["counted"],
-                                                           "counted_residual_bits": pr["counted_residual_bits"]}
-                                except Exception as exc:
-                                    out["ueqgm_proofs"] = {"error": str(exc)}
                                 out["deepmap"] = {"paths": len(dm["paths"]), "seed_from": dm["seed_from"],
                                                   "supernova_fresh": dm["supernova"]["fresh"],
                                                   **{k: dm["totals"][k] for k in ("surprisal_bits", "magic")}}

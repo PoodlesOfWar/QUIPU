@@ -69,16 +69,15 @@ def test_branching_entropy_and_hop_planes():
 def test_composition_rules():
     m = MG.MAX_TWO_QUBIT_MAGIC
     hops = [_hop(surprisal=1.0, resolvable=0.25, magic=m), _hop(surprisal=2.0, resolvable=3.0, magic=m)]
-    acc = DM.compose(hops, stability_number=1.0)
+    acc = DM.compose(hops)
     assert acc["surprisal_bits"] == 3.0 and acc["probability"] == pytest.approx(1 / 8)
     assert acc["resolvable_bits"] == pytest.approx(0.25 + 2.0)
     assert acc["interstitial_bits"] == pytest.approx(0.75)
     assert acc["magic"] == pytest.approx(2 * m)                                # additive
     assert acc["stabilizer_purity"] == pytest.approx((7 / 16) ** 2)            # multiplicative
     assert acc["design"] == pytest.approx(1.0) and acc["gain"] == pytest.approx(PHI)
-    assert acc["delivered_bits"] == pytest.approx(3.0 / PHI)
-    assert acc["landauer_j"] == pytest.approx(1.380649e-23 * 300 * math.log(2) * 3)
-    assert acc["info_mass_kg"] == pytest.approx(acc["landauer_j"] / 299_792_458.0 ** 2)
+    for gone in ("delivered_bits", "landauer_j", "info_mass_kg"):        # fixed multiples of surprisal: removed
+        assert gone not in acc
     stab = DM.compose([_hop(), _hop()])
     assert stab["design"] == 0.0 and stab["gain"] == 1.0 and stab["magic_floor"] == 0.0
 
@@ -102,7 +101,7 @@ def test_build_from_the_mesh_flow_reads_only_and_writes_its_key(cn):
         assert len(set(p["tokens"])) == len(p["tokens"])                       # simple walks
         assert 0.0 <= p["design"] <= 1.0 and 0.0 <= p["gain"] <= PHI + 1e-9
         assert p["magic_floor"] <= p["magic"] / p["hops"] + 1e-9
-        assert p["info_mass_kg"] > 0.0 and p["plane"] in DM.AXES
+        assert p["plane"] in DM.AXES
     gains = [p["gain"] for p in dm["paths"]]
     assert gains == sorted(gains, reverse=True)
     stored = json.loads(cn.execute("SELECT value FROM brain_kv WHERE key=?", (DM.KV_LATEST,)).fetchone()[0])
@@ -167,9 +166,9 @@ def test_only_fresh_supernova_records_count_and_they_decay(cn):
 
 def test_events_raise_aligned_paths_and_each_npc_gets_its_pathways(cn):
     paths = [{"tokens": ["a", "b"], "planes": [0, 0, 0, 0, 1, 0, 0], "plane": "brain", "gain": 1.2,
-              "surprisal_bits": 1.0, "delivered_bits": 1.0, "magic": 0.3, "held": 1.0, "shadow_hops": 0},
+              "surprisal_bits": 1.0, "magic": 0.3, "held": 1.0, "shadow_hops": 0},
              {"tokens": ["c", "d"], "planes": [1, 0, 0, 0, 0, 0, 0], "plane": "vision", "gain": 1.3,
-              "surprisal_bits": 1.0, "delivered_bits": 1.0, "magic": 0.3, "held": 1.0, "shadow_hops": 0}]
+              "surprisal_bits": 1.0, "magic": 0.3, "held": 1.0, "shadow_hops": 0}]
     npc = {"agent_id": "npc-7", "magnitude": 1.0, "direction": 2 * math.pi * 4 / 7, "age_s": 0.0,
            "weight": 1.0, "plane": "brain", "planes": DM.npc_planes(2 * math.pi * 4 / 7)}
     out = DM.connect_supernova(paths, [npc])
