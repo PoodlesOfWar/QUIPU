@@ -615,6 +615,12 @@ UEQGM_MATH_MAP: dict[str, dict[str, str]] = {
     },
 }
 
+# The 2026 proofs and claims, kept where they carry information: the Kolmogorov resolution
+# bound (live in the mesh flow) and the RH prime-residual bound (see ueqgm_proofs).
+from .ueqgm_proofs import MATH_MAP_ENTRIES as _PROOF_MAP_ENTRIES  # noqa: E402
+
+UEQGM_MATH_MAP.update(_PROOF_MAP_ENTRIES)
+
 # ---------------------------------------------------------------------------
 # MESH System Entirety — compaction accounting map
 # ---------------------------------------------------------------------------

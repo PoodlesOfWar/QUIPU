@@ -267,7 +267,7 @@ def after_step(summary: dict, *, flags: Flags | None = None, cfg: SomnConfig | N
                         cn.execute("RELEASE SAVEPOINT qpsi_mesh_flow")
                         out["mesh_flow"] = {k: mf[k] for k in ("delta", "stability_number", "spikes", "latent",
                                                                "shadow_this_step", "proposed", "proposed_tokens",
-                                                               "magic", "pathway_magic")}
+                                                               "magic", "pathway_magic", "resolution")}
                         # The DeepMap: deep MESH pathways from the shadow tokens, each hop carrying the
                         # flow's information aspects (writes only entirety:deepmap:*).
                         if os.environ.get(DEEPMAP_ENV, "1").strip() != "0":

@@ -23,8 +23,6 @@ The HubCore `x_DeepMap v1.3.0` registry in the system diagram was not available 
 | **Magic** | the plane mix travelled, π ∝ \|e_v − e_u\|; M₂ = Σ π_k M₂,k from the mesh flow's magic reading | M₂ is additive over tensor products, so it adds; stabilizer purity 2^(−M₂) multiplies; the floor is the smallest hop |
 | **Design** | – | D = (1 − Π 2^(−M₂)) / (1 − (7/16)^L): 1 when every hop is at the proved two-qubit maximum |
 | **Positron / CPT** | held share and CPT asymmetry of the hop's planes | held multiplies (every hop must be held); asymmetry is the largest |
-| **Spikes (poADAM vs rADAM)** | – | delivered bits = surprisal · S(Δ)/φ, from the mesh flow's stability number |
-| **Infodynamics** | – | Landauer energy k_B T ln2 per bit (T = 300 K) and its mass-energy equivalent E/c². Vopson's mass–energy–information principle, which is contested. |
 
 **Path gain:** g = (1 + (φ − 1)·D) · held ∈ [0, φ]. Paths are ranked by gain, then by surprisal.
 
@@ -52,7 +50,7 @@ TheSeuScape NPCs post their local-expansion decisions to QUIPU as `perceptopoly.
 | Supernova pressure | s = Σ w·a / max(1, Σ w) |
 | Expansion gain | min(φ, g·(1 + (φ − 1)·s)). Paths are ranked by it; it equals g when nothing is fresh. |
 
-**Pathways → events.** Each fresh NPC (heaviest first, up to 32) gets the three pathways its expansion would travel, ranked by w·a·g. Each pathway carries its tokens, alignment, gain, expansion gain, surprisal, delivered bits, magic, held share and shadow hops.
+**Pathways → events.** Each fresh NPC (heaviest first, up to 32) gets the three pathways its expansion would travel, ranked by w·a·g. Each pathway carries its tokens, alignment, gain, expansion gain, surprisal, magic, held share and shadow hops.
 
 **Where Perceptopoly reads them**
 - `GET /deepmap` returns the `supernova` block: `fresh`, `ignored`, the mean `pressure`, and `npcs`.
@@ -61,3 +59,15 @@ TheSeuScape NPCs post their local-expansion decisions to QUIPU as `perceptopoly.
 **Limits**
 - The von Mises placement of directions on the planes is a declared mapping; Perceptopoly's own meaning of `direction` was not available.
 - The map is read-only. The expansion gain ranks pathways but changes no weight; realising anything still goes through the gates, two signers and the grant.
+
+## Removed in v0.85.0
+
+The path account dropped three fields that only restated other columns:
+
+| Field | Why it was removed |
+|---|---|
+| `delivered_bits` | surprisal × S/φ, a factor shared by every path in a step |
+| `landauer_j` | a fixed multiple of the surprisal (k_B·T·ln2 per bit) |
+| `info_mass_kg` | `landauer_j` divided by c² |
+
+`stability_number` stays on the record as context.

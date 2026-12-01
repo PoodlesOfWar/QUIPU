@@ -369,7 +369,7 @@ def _deepmap_payload(axis: Optional[str], limit: int = 5) -> dict[str, Any]:
     except Exception:
         rec = {}
     keep = ("tokens", "hops", "surprisal_bits", "interstitial_bits", "magic", "magic_floor", "design",
-            "held", "cpt_asymmetry", "delivered_bits", "info_mass_kg", "gain", "supernova", "expansion_gain",
+            "held", "cpt_asymmetry", "gain", "supernova", "expansion_gain",
             "shadow_hops")
     own = [{k: p.get(k) for k in keep} for p in rec.get("paths") or []
            if isinstance(p, dict) and p.get("plane") == axis]
@@ -390,7 +390,7 @@ def _magic_payload(source: str, axis: Optional[str]) -> dict[str, Any]:
     own = planes.get(axis or "") or {}
     return {
         "total": float(rec.get("total", 0.0) or 0.0),
-        "share_of_max": float(rec.get("share_of_max", 0.0) or 0.0),
+        "operational_gain": float(rec.get("operational_gain", 1.0) or 1.0),
         "own_axis": axis,
         "own": {k: float(own.get(k, 0.0) or 0.0) for k in ("magic", "matter", "antimatter", "unheld")},
         "positron_held": float((rec.get("positron") or {}).get("ground_probability", 0.0) or 0.0),
@@ -880,7 +880,7 @@ class ObserverHandler(BaseHTTPRequestHandler):
                 })
             elif parsed.path == "/deepmap":
                 # Deep MESH pathways with their information-theoretic account per hop and per path
-                # (Shannon, GARD resolvability, magic, positron/CPT, spikes, infodynamics), as last
+                # (Shannon, GARD resolvability, magic, positron/CPT), as last
                 # built by the self-organising step (read-only; qpsi/deepmap.py).
                 from . import brain_kv
                 self._send_json(200, brain_kv.kv_get_json("entirety:deepmap:latest", {}) or {})

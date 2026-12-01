@@ -220,6 +220,23 @@ def shadow_tokens(Z0, Z1, node_ids: Sequence[int], shadow: Mapping[str, Sequence
     return out
 
 
+NS_GRID: int = 8
+
+
+def _resolution(report) -> Optional[dict[str, Any]]:
+    """Kolmogorov resolution of the coupler's physical field: bits needed to reach η against the grid's."""
+    if report is None:
+        return None
+    from ..ueqgm_proofs import kolmogorov_resolution_bits
+    try:
+        r = kolmogorov_resolution_bits(report.effective_nu_phys, report.physical.enstrophy,
+                                       dims=report.physical.spatial_dims, grid=NS_GRID)
+    except ValueError:
+        return None
+    return {k: (round(v, 6) if isinstance(v, float) and math.isfinite(v) else v)
+            for k, v in r.items() if k != "kolmogorov_scale"}
+
+
 def _tokens(cn: sqlite3.Connection, ids: Sequence[int]) -> dict[int, str]:
     ids = sorted({int(i) for i in ids})
     if not ids:
@@ -258,7 +275,7 @@ def run(cn: sqlite3.Connection, *, pressures: Mapping[str, float], axes: Mapping
         import numpy as np
         vnn0 = vi.VNNState(node_ids=[], Z=np.zeros((0, 7)), edges=[])
     target = [float(axes.get(a, 0.0) or 0.0) for a in AXES[:-1]] + [float(observer or 0.0)]
-    coupler = vi.TypedViscousCoupler(ns_cfg=vi.NavierStokesConfig(dims=(8, 8), nu=0.03, dt=0.01))
+    coupler = vi.TypedViscousCoupler(ns_cfg=vi.NavierStokesConfig(dims=(NS_GRID, NS_GRID), nu=0.03, dt=0.01))
     ns0 = vi.NavierStokesState.taylor_green(coupler.ns_cfg, amplitude=0.4)
     # 3. Information theory → magic: each plane's pressure and rADAM phase as a matter–antimatter
     #    pair (antimatter half held by the one-positron quantum cyclotron); it weights the pathways.
@@ -328,6 +345,7 @@ def run(cn: sqlite3.Connection, *, pressures: Mapping[str, float], axes: Mapping
         "delta": diff["delta"], "stability_number": win["stability_number"],
         "nodes": len(vnn0.node_ids), "graph_edges": len(vnn0.edges),
         "vnn_graph_cfl": (report.vnn_diagnostics.get("graph_cfl") if report else None),
+        "resolution": _resolution(report),
         "shadow_this_step": {"lift": len(shadow["lift"]), "new": len(shadow["new"]), "tokens": len(stoks)},
         "proposed": len(proposals),
         "proposed_tokens": len(token_proposals),
