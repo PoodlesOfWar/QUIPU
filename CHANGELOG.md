@@ -4,6 +4,33 @@ All notable changes to **Supply Chain Architect** are documented here. Versions
 follow [Semantic Versioning](https://semver.org). The single source of
 truth for the version number is `src/quipu/_version.py`.
 
+## [0.73.0] - 2026-12-05
+
+### Added
+- **Robot and AGV associations** (`agv_association.py`). Stockopoly, Supply Chain Brain and Perceptopoly (TheSeuScape) each post `meta.robot` on `/observe`. Posts for the same robot and task are joined into one interaction row: cycle against SCB's plan, and where Perceptopoly saw the robot against its slot. Raw sensor windows are kept per channel. Fields are whitelisted and must be finite; state is bounded and kept in brain_kv JSON. A malformed record is dropped and the observation still lands. `GET /agv`.
+- **Interaction spectrograms** (`qpsi/interaction_spectra.py`). A Hann-window STFT, spectrogram, Welch coherence and band features on the standard library alone; numpy's FFT is optional and tested to agree.
+- **Fault diagnosis and self-annealing** (`fault_annealing.py`):
+  - Three series feed it: the interaction series, the raw windows, and the inventory residual (SCB's plan run through `world_model.transition_step` at the planned and actual cycle).
+  - Rules are vnn-style, read from `QUIPU_FAULT_RULES` (a bad file is an error), and map readings to fault classes owned by Holonic Specialties.
+  - Each robot's thresholds anneal from confirmed and refuted labels (`POST /faults/feedback`). A change is back-tested on the recorded history and adopted only on a strict improvement: at most 5 % × temperature per adoption, within 0.5–2× the default, once per robot per 6 h.
+  - `GET /faults`. `POST /faults/stage` is an operator act that stages held maintenance directives.
+  - The MESH SLM feed is off unless the switch, the realisation grant and an accepted `fault:mesh_feed` attestation are all present.
+- **D-1 slot twin** (`slot_twin.py`):
+  - Reads `stockopoly.slot_plan/1` and runs each slot through `world_model.simulate_rollout`, with capacity reduced by its robots' health.
+  - The daily run scores yesterday (t-1), reads today's health (t0) and forecasts tomorrow (t+1).
+  - It stages at most 3 held `hub.body_directive`s: service a robot (AGV) or re-slot (Planner).
+  - `GET /twin`; `GET /twin/history` serves `quipu.historic_supply_chain/1` for TheSeuScape. Modelled days are marked as modelled.
+- `entirety_service`: `faults` and `slot_twin` loops behind `QUIPU_FAULT_LOOP` / `QUIPU_SLOT_TWIN` (default off).
+- `docs/FLEET_FAULT_ANNEALING.md`: the payload contract for Stockopoly, SCB and Perceptopoly.
+- Tests: `test_agv_association.py`, `test_interaction_spectra.py`, `test_fault_annealing.py`, `test_slot_twin.py`.
+
+### Changed
+- `observer_service`: the `meta.robot` hook on `/observe` and the six routes above. Stockopoly's `siblings` now include supply-chain-brain and perceptopoly.
+- `qpsi/edge_admission.MUTATING`: `POST /faults/feedback` and `POST /faults/stage`.
+
+### Not changed
+- `mesh_slm.py`, `hub_actions.CATALOGUE`, `x_process_studio.py`, the Julia models: untouched. Nothing moves a robot: every rectification is a held proposal a human authorises.
+
 ## [0.72.0] - 2026-11-23
 
 ### Added
