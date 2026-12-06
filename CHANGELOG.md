@@ -27,6 +27,10 @@ truth for the version number is `src/quipu/_version.py`.
 ### Changed
 - `observer_service`: the `meta.robot` hook on `/observe` and the six routes above. Stockopoly's `siblings` now include supply-chain-brain and perceptopoly.
 - `qpsi/edge_admission.MUTATING`: `POST /faults/feedback` and `POST /faults/stage`.
+- `tests/test_gard_shard_model.py`: the Loadopoly Hub wiring test is split in two.
+  - The check of this repo's own `docs/GARD_SHARD_MODEL_MANIFEST.json` now always runs.
+  - The check of the sibling `Loadopoly-Portal/` and `Launch-Loadopoly.ps1` runs where they are checked out, and is skipped with that reason where they are not.
+  - Before, the missing sibling checkout failed both, so the in-repo assertions never ran outside the workstation.
 
 ### Not changed
 - `mesh_slm.py`, `hub_actions.CATALOGUE`, `x_process_studio.py`, the Julia models: untouched. Nothing moves a robot: every rectification is a held proposal a human authorises.
