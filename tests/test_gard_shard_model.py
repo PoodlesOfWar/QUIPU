@@ -332,17 +332,39 @@ def test_hub_manifest_is_public_and_publishable(tmp_path, monkeypatch):
     assert _PUBLIC_FIXTURE_SECRET.decode("utf-8") not in json.dumps(manifest)
 
 
-def test_committed_hub_assets_and_launcher_wiring_are_consistent():
-    portal_manifest = read_envelope_json(
-        _WORKSPACE_ROOT / "Loadopoly-Portal" / "gard-shard-model.json"
-    )
+# The Loadopoly Hub assets live in sibling checkouts next to this repository
+# (Loadopoly-Portal/, Launch-Loadopoly.ps1), not in it.  Where they are checked
+# out, their wiring is held to this module; elsewhere that test says why it
+# cannot run, and the repository's own manifest is still checked.
+_PORTAL_ASSETS = (
+    _WORKSPACE_ROOT / "Loadopoly-Portal" / "gard-shard-model.json",
+    _WORKSPACE_ROOT / "Loadopoly-Portal" / "index.html",
+    _WORKSPACE_ROOT / "Launch-Loadopoly.ps1",
+)
+
+
+def test_committed_manifest_documentation_matches_the_protocol():
     repo_root = Path(__file__).resolve().parents[1]
     doc_path = repo_root / "docs" / "GARD_SHARD_MODEL_MANIFEST.json"
     if not doc_path.exists():
         doc_path = _WORKSPACE_ROOT / "pipeline" / "docs" / "GARD_SHARD_MODEL_MANIFEST.json"
     documentation = json.loads(doc_path.read_text(encoding="utf-8"))
-    portal = (_WORKSPACE_ROOT / "Loadopoly-Portal" / "index.html").read_text(encoding="utf-8")
-    launcher = (_WORKSPACE_ROOT / "Launch-Loadopoly.ps1").read_text(encoding="utf-8")
+
+    assert documentation["wire_protocol"]["name"] == GARD_PROTOCOL
+    assert documentation["compression_reference"]["canonical_15tb_full_torus"][
+        "compaction_ratio"
+    ] == 14967705
+
+
+@pytest.mark.skipif(
+    not all(p.exists() for p in _PORTAL_ASSETS),
+    reason="needs the sibling Loadopoly-Portal checkout and Launch-Loadopoly.ps1 next to this repository",
+)
+def test_committed_hub_assets_and_launcher_wiring_are_consistent():
+    manifest_path, portal_path, launcher_path = _PORTAL_ASSETS
+    portal_manifest = read_envelope_json(manifest_path)
+    portal = portal_path.read_text(encoding="utf-8")
+    launcher = launcher_path.read_text(encoding="utf-8")
 
     assert portal_manifest["model"]["protocol"] == GARD_PROTOCOL
     assert portal_manifest["security"]["secrets_published"] is False
@@ -350,10 +372,6 @@ def test_committed_hub_assets_and_launcher_wiring_are_consistent():
     assert build_hub_manifest(model_context=portal_manifest["model_context"])[
         "model_context_digest"
     ] == portal_manifest["model_context_digest"]
-    assert documentation["wire_protocol"]["name"] == GARD_PROTOCOL
-    assert documentation["compression_reference"]["canonical_15tb_full_torus"][
-        "compaction_ratio"
-    ] == 14967705
     assert "gard-shard-model.json" in portal
     assert "gard-card" in portal
     assert "src.quipu.gard_shard_model publish" in launcher

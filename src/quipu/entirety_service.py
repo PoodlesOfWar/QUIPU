@@ -42,6 +42,15 @@ host (the ingest pulse, the self-organising loop, the gates; 4,190 tokens and
                   (shadow_tokens): the Internal Marketplace's clusters priced
                   for an equitable share of the Essay's voice; read-only on the
                   mesh, results on GET /lambda.
+    faults        every QUIPU_FAULT_INTERVAL_S when QUIPU_FAULT_LOOP=1:
+                  fault_annealing.cycle -- diagnose every robot / AGV that
+                  agv_association has joined across Stockopoly, SCB and
+                  Perceptopoly, one bounded self-annealing attempt each, and the
+                  granted mesh feed.  Stages nothing (results on GET /faults).
+    slot_twin     every QUIPU_SLOT_TWIN_INTERVAL_S (default daily) when
+                  QUIPU_SLOT_TWIN=1: slot_twin.d_minus_1 -- score yesterday's
+                  forecast (t-1), read today's robot health (t0), forecast
+                  tomorrow's slot fulfilment and stage held rectifications (t+1).
 
 Resource bounds (the operator's settings, in docker-compose / .env): QUIPU_PULSE_MAX_SECONDS caps the
 whole pulse, not each source (compose default 120; 0 = unbounded); QUIPU_NUM_THREADS sets the numpy/BLAS
@@ -230,6 +239,16 @@ def doc_annealing() -> dict:
     return da.anneal_docs()
 
 
+def fault_anneal() -> dict:
+    from . import fault_annealing
+    return fault_annealing.cycle()
+
+
+def slot_twin() -> dict:
+    from . import slot_twin as st
+    return st.d_minus_1()
+
+
 def settings() -> dict:
     return {
         "expansion_interval_s": _f("QUIPU_EXPANSION_INTERVAL_S", 600.0),
@@ -242,6 +261,10 @@ def settings() -> dict:
         "refinement_interval_s": _f("QUIPU_REFINEMENT_INTERVAL_S", 1800.0),
         "lambda_tokens": os.environ.get("QUIPU_LAMBDA_TOKENS", "0").strip() == "1",
         "lambda_interval_s": _f("QUIPU_LAMBDA_INTERVAL_S", 1800.0),
+        "fault_loop": os.environ.get("QUIPU_FAULT_LOOP", "0").strip() == "1",
+        "fault_interval_s": _f("QUIPU_FAULT_INTERVAL_S", 900.0),
+        "slot_twin": os.environ.get("QUIPU_SLOT_TWIN", "0").strip() == "1",
+        "slot_twin_interval_s": _f("QUIPU_SLOT_TWIN_INTERVAL_S", 86400.0),
         "self_organising": os.environ.get("QUIPU_SELF_ORGANISING", "0").strip() == "1",
         "brain_owner": os.environ.get("QUIPU_BRAIN_OWNER") == "1",
     }
@@ -294,6 +317,14 @@ def start_background(stop: threading.Event | None = None) -> list[threading.Thre
         plan.append(("lambda", cfg["lambda_interval_s"], lambda_tokens, 120.0))
     else:
         _record("lambda", disabled="QUIPU_LAMBDA_TOKENS is not 1 (the operator's switch)")
+    if cfg["fault_loop"]:
+        plan.append(("faults", cfg["fault_interval_s"], fault_anneal, 150.0))
+    else:
+        _record("faults", disabled="QUIPU_FAULT_LOOP is not 1 (the operator's switch)")
+    if cfg["slot_twin"]:
+        plan.append(("slot_twin", cfg["slot_twin_interval_s"], slot_twin, 180.0))
+    else:
+        _record("slot_twin", disabled="QUIPU_SLOT_TWIN is not 1 (the operator's switch)")
     threads = []
     for name, every, fn, delay in plan:
         t = threading.Thread(target=_loop, args=(name, every, fn), kwargs={"first_delay_s": delay, "stop": stop},
