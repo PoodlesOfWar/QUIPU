@@ -4,6 +4,20 @@ All notable changes to **Supply Chain Architect** are documented here. Versions
 follow [Semantic Versioning](https://semver.org). The single source of
 truth for the version number is `src/quipu/_version.py`.
 
+## [0.74.0] - 2026-12-06
+
+### Added
+- **Interstitial quanta** (`qpsi/interstitial_quanta.py`). The interstitial space of the perception–vision–touch arc, quantised:
+  - Each context (one session) is the arc's complex interstitial point z = (C_pt − C_pv·C_vt)/(1 + |C_pt|), rebuilt from the recorded pair coherences; |z| is the recorded `interstitial`.
+  - The step is a derivative of the shadow pathways: the median interstitial movement per shadow-node transition between consecutive sessions. It is counted on the multi-planar transitions under a clamp-outlier shear when there are enough of them, else on all transitions, and is never finer than the window's coherence floor 1/√rows.
+  - Contexts are placed on the hexagonal lattice with that step and related by lattice distance (coincident, adjacent, d quanta). Each hop is attributed to the shear axis behind it.
+  - Recorded, not routed: one brain_kv key when persisted; not wired into the Entirety step.
+- `docs/QPSI_INTERSTITIAL_QUANTA.md`.
+- Tests: `test_qpsi_interstitial_quanta.py` (10), including a run on real fed shadow runs.
+
+### Not changed
+- `qpsi/interstitial.py`, `qpsi/relational_shear.py`, `shadow_tokens.py`, the mesh, the embedding and the `ie_multiplier` path.
+
 ## [0.73.0] - 2026-12-05
 
 ### Added
