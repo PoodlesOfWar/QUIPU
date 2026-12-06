@@ -30,6 +30,13 @@ Endpoints (all JSON unless noted):
     POST /relational          {source, relational}: keep a record without feeding any text to the mesh
                               (a coordinator's result is generated, so it is shared, not learned)
     GET  /digest              today's learning digest (text/plain)
+    GET  /agv                 robots and AGVs associated across stockopoly / supply-chain-brain /
+                              perceptopoly (meta.robot on /observe); ?robot_id= for one robot's series
+    GET  /faults              fault diagnosis and self-annealing state (?robot_id= for one robot)
+    POST /faults/feedback     {source, robot_id, fault, confirmed, at?, note?}: confirm or refute a fault
+    POST /faults/stage        operator: stage held maintenance directives for the worst fired faults
+    GET  /twin                the D-1 slot twin's forecast (?date=YYYY-MM-DD, default tomorrow)
+    GET  /twin/history        quipu.historic_supply_chain/1 (?days=, ?generate=1)
 
 Environment:
     QUIPU_HOST            bind address (default 0.0.0.0)
@@ -119,12 +126,14 @@ SOURCE_PROFILES: dict[str, dict[str, Any]] = {
         "axis_source": "jobhawk/code/hideout-mesh",
         "sibling": "supply-chain-brain",
     },
+    # Stockopoly carries the robots' and AGVs' telemetry (meta.robot); agv_association
+    # joins it with supply-chain-brain's plan and Perceptopoly's frame for the same robot.
     "stockopoly": {
         "kind": "warehouse_spatial_slotting",
         "axis": "touch",
         "axis_source": "stockopoly/code/hideout-mesh",
         "sibling": "loadopoly-ocr",
-        "siblings": ["loadopoly-ocr", "bakugo"],
+        "siblings": ["loadopoly-ocr", "bakugo", "supply-chain-brain", "perceptopoly"],
     },
     # BurgerPhone: the operator-facing agentic comms surface.  Its assistant's
     # VLM/LLM layer stages ActionProposals on the x_ProcessStudio holon
@@ -493,8 +502,8 @@ def _observe(body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
     # Only known numeric fields are kept; the latest frame per source is persisted
     # so qpsi.interstitial can place an arc record next to physical coordinates.
     frame_in = (body.get("meta") or {}).get("frame") or {}
+    frame: dict[str, Any] = {}
     if isinstance(frame_in, dict) and frame_in:
-        frame: dict[str, Any] = {}
         for k in _FRAME_FIELDS:
             v = frame_in.get(k)
             if k == "reference_frame":
@@ -511,6 +520,18 @@ def _observe(body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
                 pass
 
     relational = _keep_relational(source, (body.get("meta") or {}).get("relational"))
+
+    # A robot or AGV inside the interaction (meta.robot): agv_association joins
+    # Stockopoly's telemetry, SCB's plan and Perceptopoly's frame for the same
+    # robot.  A malformed record is dropped; the observation itself still lands.
+    agv = None
+    robot_in = (body.get("meta") or {}).get("robot")
+    if robot_in:
+        try:
+            from . import agv_association
+            agv = agv_association.ingest(source, robot_in, frame=frame)
+        except Exception:
+            agv = None
 
     world_model_result = world_model.assess_observation(
         source=source,
@@ -547,6 +568,8 @@ def _observe(body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
     }
     if osc:
         res_body["oscillation"] = osc
+    if robot_in:
+        res_body["agv"] = agv
     return 200, res_body
 
 
@@ -710,6 +733,84 @@ def _vnn_actions_stage(body: dict[str, Any], decision) -> tuple[int, dict[str, A
         return 200, vnn_actions.stage()
     except ValueError as exc:
         return 500, {"ok": False, "error": str(exc)}
+
+
+def _agv_get(qs: dict[str, list[str]]) -> tuple[int, dict[str, Any]]:
+    """GET /agv: every robot associated so far, or one robot's interaction series (?robot_id=)."""
+    from . import agv_association
+    rid = (qs.get("robot_id") or [""])[0]
+    if rid:
+        snap = agv_association.snapshot(rid[:64])
+        return (200, {"ok": True, "robot": snap}) if snap else (404, {"ok": False, "error": "unknown robot"})
+    return 200, {"ok": True, "robots": agv_association.robots(), "sources": list(agv_association.SOURCES)}
+
+
+def _faults_get(qs: dict[str, list[str]]) -> tuple[int, dict[str, Any]]:
+    """GET /faults: latest diagnoses, back-tests and specialty generations (?robot_id= for one robot)."""
+    from . import fault_annealing
+    try:
+        out = fault_annealing.status((qs.get("robot_id") or [""])[0][:64] or None)
+    except ValueError as exc:                         # an invalid operator rules file is loud
+        return 500, {"ok": False, "error": str(exc)}
+    return (200 if out.get("ok") else 404), out
+
+
+def _faults_feedback(body: dict[str, Any], decision) -> tuple[int, dict[str, Any]]:
+    """POST /faults/feedback: a fleet source confirms or refutes a fault (the back-test's label)."""
+    from . import fault_annealing
+    source = (decision.source if decision is not None and getattr(decision, "source", None) else None) \
+        or _canonical_source(body.get("source"))
+    if source is None:
+        return 400, {"ok": False, "error": "unknown source; expected one of " + ", ".join(sorted(SOURCE_PROFILES))}
+    if not isinstance(body.get("confirmed"), bool):
+        return 400, {"ok": False, "error": "confirmed must be true or false"}
+    at = body.get("at")
+    if at is not None and (isinstance(at, bool) or not isinstance(at, (int, float)) or not math.isfinite(float(at))):
+        return 400, {"ok": False, "error": "at must be epoch seconds"}
+    try:
+        fb = fault_annealing.record_feedback(str(body.get("robot_id") or ""), str(body.get("fault") or ""),
+                                             body["confirmed"], at=at, source=source, note=str(body.get("note") or ""))
+    except ValueError as exc:
+        return 400, {"ok": False, "error": str(exc)}
+    return 200, {"ok": True, "source": source, "feedback": fb}
+
+
+def _faults_stage(body: dict[str, Any], decision) -> tuple[int, dict[str, Any]]:
+    """POST /faults/stage: stage held maintenance directives.  Staging is an operator act: the same
+    signed-operator gate as /vnn/actions/stage."""
+    from . import fault_annealing
+    _, refusal = _ps_operator_gate(body, decision)
+    if refusal is not None:
+        return refusal
+    try:
+        return 200, fault_annealing.stage()
+    except ValueError as exc:
+        return 500, {"ok": False, "error": str(exc)}
+
+
+def _twin_get(qs: dict[str, list[str]]) -> tuple[int, dict[str, Any]]:
+    """GET /twin: the recorded D-1 forecast for ?date= (default tomorrow), else a preview that stages
+    and records nothing."""
+    from . import slot_twin
+    date = (qs.get("date") or [""])[0] or slot_twin._day(time.time(), 1)
+    if not slot_twin._DATE.match(date):
+        return 400, {"ok": False, "error": "date must be YYYY-MM-DD"}
+    fc = slot_twin.latest_forecast(date)
+    if fc is not None:
+        return 200, {**fc, "recorded": True}
+    fc = slot_twin.forecast(date, stage=False, record=False)
+    return (200 if fc.get("ok") else 404), {**fc, "recorded": False}
+
+
+def _twin_history(qs: dict[str, list[str]]) -> tuple[int, dict[str, Any]]:
+    """GET /twin/history: quipu.historic_supply_chain/1 (?days=, ?generate=1)."""
+    from . import slot_twin
+    try:
+        days = int((qs.get("days") or ["14"])[0])
+    except ValueError:
+        return 400, {"ok": False, "error": "days must be an integer"}
+    generate = (qs.get("generate") or ["0"])[0] in ("1", "true", "yes")
+    return 200, {"ok": True, **slot_twin.history(days, generate=generate)}
 
 
 def _deepmap_link(body: dict[str, Any], decision) -> tuple[int, dict[str, Any]]:
@@ -1106,6 +1207,18 @@ class ObserverHandler(BaseHTTPRequestHandler):
             elif parsed.path == "/vnn/actions":
                 code, payload = _vnn_actions_get()
                 self._send_json(code, payload)
+            elif parsed.path == "/agv":
+                code, payload = _agv_get(parse_qs(parsed.query))
+                self._send_json(code, payload)
+            elif parsed.path == "/faults":
+                code, payload = _faults_get(parse_qs(parsed.query))
+                self._send_json(code, payload)
+            elif parsed.path == "/twin":
+                code, payload = _twin_get(parse_qs(parsed.query))
+                self._send_json(code, payload)
+            elif parsed.path == "/twin/history":
+                code, payload = _twin_history(parse_qs(parsed.query))
+                self._send_json(code, payload)
             elif parsed.path == "/gard/wallet":
                 code, payload = _gw_get(parse_qs(parsed.query))
                 self._send_json(code, payload)
@@ -1189,6 +1302,10 @@ class ObserverHandler(BaseHTTPRequestHandler):
                 code, payload = _deepmap_link(body, decision)
             elif parsed.path == "/vnn/actions/stage":
                 code, payload = _vnn_actions_stage(body, decision)
+            elif parsed.path == "/faults/feedback":
+                code, payload = _faults_feedback(body, decision)
+            elif parsed.path == "/faults/stage":
+                code, payload = _faults_stage(body, decision)
             elif parsed.path == "/gard/wallet/challenge":
                 code, payload = _gw_challenge(body, self.headers)
             elif parsed.path == "/gard/wallet/bind":
