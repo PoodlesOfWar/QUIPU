@@ -4,6 +4,14 @@ All notable changes to **Supply Chain Architect** are documented here. Versions
 follow [Semantic Versioning](https://semver.org). The single source of
 truth for the version number is `src/quipu/_version.py`.
 
+## [0.74.0] - 2026-12-07
+
+### Added
+- **Modes and standing rules** (`permission_rules.py`), modelled on Claude Code's permissions: `ask` (default), `rules`, `locked`; owner-written allow/ask/deny rules with precedence always-ask > deny > ask > allow. Allow rules need a reason, expire (max 30 days), are use-capped and name a specific tool family. Only a human operator can write them; a rule never covers its author's own proposals. Critical severity, AGV-addressed actions, spoken notes and physical tool families always ask. A rule authorises through the same Gate 6 path (`grant_ref = RULE:<id>`, audited) and never realises. `GET/POST /process_studio/rules`; `docs/PERMISSION_RULES.md`.
+
+### Changed
+- `POST /process_studio/propose` now returns `held` as the proposal's real state plus `status` (it was always `true`).
+
 ## [0.73.0] - 2026-11-23
 
 ### Added

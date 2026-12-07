@@ -296,6 +296,11 @@ class ProcessStudioMCP:
             ok = code == 200 and isinstance(data, dict) and data.get("ok")
             if ok and data.get("duplicate"):
                 data = {**data, "note": "identical proposal already staged; not staged twice"}
+            elif ok and data.get("held") is False and data.get("status") == "AUTHORISED":
+                data = {**data, "note": "staged and AUTHORISED under a standing rule the owner wrote "
+                                        "(see proposal.grant_ref); realising is still a separate operator act"}
+            elif ok and data.get("held") is False:
+                data = {**data, "note": f"staged; the owner's rules decided: {data.get('status')}"}
             elif ok:
                 data = {**data, "note": "staged and HELD: the operator must authorise it "
                                         "with a grant reference before anything runs"}

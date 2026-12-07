@@ -380,6 +380,13 @@ def propose(source: str, tool: str, arguments: Mapping[str, Any] | None = None,
         raise ValueError(f"proposal over {_MAX_BYTES} bytes")
     _save(p)
     log.info("x_process_studio: %s staged %s -> %s (held)", src, p.proposal_id, name)
+    try:                                   # the owner's standing rules (default: none, every proposal waits)
+        from . import permission_rules
+        verdict = permission_rules.apply(p.proposal_id)
+        if verdict.get("decision") in ("allow", "deny"):
+            p = get_proposal(p.proposal_id) or p
+    except Exception:                      # a rules fault must never authorise: the proposal stays held
+        log.exception("x_process_studio: permission rules failed; %s stays held", p.proposal_id)
     return p
 
 
@@ -406,7 +413,7 @@ def propose_from_vlm(source: str, tool: str, vlm: Mapping[str, Any],
 
 def authorise(proposal_id: str, operator: str, grant_ref: str, *,
               approve: bool = True, why: str = "",
-              counterpart_id: str = "the_beautiful_one") -> dict[str, Any]:
+              counterpart_id: str = "the_beautiful_one", _by_rule: bool = False) -> dict[str, Any]:
     """The operator's act.  Two-party Gate 6 attestation plus the organizational
     grant (``authorised_to_realise``, V10-SEC-010).  ``approve=False`` rejects."""
     p = get_proposal(proposal_id)
@@ -421,6 +428,13 @@ def authorise(proposal_id: str, operator: str, grant_ref: str, *,
     if not op:
         return {"status": "error", "error": "operator required"}
 
+    if approve:
+        from . import permission_rules
+        if permission_rules.get_mode() == permission_rules.MODE_LOCKED:
+            return {"status": "held", "proposal_id": p.proposal_id,
+                    "why": "locked: nothing is authorised until the owner unlocks (permission_rules mode)"}
+        if not _by_rule and (grant_ref or "").strip().upper().startswith("RULE:"):
+            return {"status": "error", "error": "RULE: grant references are reserved for standing rules"}
     if not approve:
         p.status = REJECTED
         p.authorised_by = op
@@ -448,7 +462,7 @@ def authorise(proposal_id: str, operator: str, grant_ref: str, *,
     ok, why_realise = authorised_to_realise(
         decision, GovernanceConfig(realise_grant_ref=ref))
     record = {"gate_6": gate.reason, "authorised": ok, "why": why_realise,
-              "config_digest": config_digest(cfg)}
+              "config_digest": config_digest(cfg), "via": "rule" if _by_rule else "person"}
     if not gate.passed or not ok:
         p.decision = record
         p.last_error = why_realise if not ok else gate.reason

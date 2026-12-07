@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-__version__ = "0.73.0"
+__version__ = "0.74.0"
 __release__ = (
     "The Holon Hub worker: VNN output staged as Hub Holon actions (human-authorised, realised as governed HubCore tasks), "
     "and the Perceptopoly v-ADMIN voice, available only while a human Admin has it on."
@@ -8,6 +8,7 @@ __release__ = (
 __build_date__ = "2026-11-22"
 
 PHASES = {
+    "0.74.0": "permission_rules.py: modes (ask default, rules, locked) and owner-written allow/ask/deny rules for x_ProcessStudio, modelled on Claude Code permissions. Allow rules are reasoned, expiring, use-capped and tool-specific; only a human operator writes them (signed operator source or CLI; synthetic identities refused; never applies to its author's own proposals). Always-ask in code: critical severity, AGV, spoken notes, robot./agv./print./cnc./actuator. tools. Auto-authorisation goes through the same Gate 6 path with grant_ref RULE:<id>, is audited, and does not realise. A rules fault leaves the proposal held. GET/POST /process_studio/rules. docs/PERMISSION_RULES.md. 33 new tests.",
     "0.73.0": "voice_stt.py + clients/termux/quipu_voice.py: speak a note on a phone; a bearer-gated speech service (optional faster-whisper, fails closed, capped, temp clip deleted) transcribes it; the client shows the text and, on confirmation, stages one held hub.body_directive (severity info, role Anyone: the words choose nothing). Recording via Termux:API only if its flags are listed. docs/VOICE_EDGE.md. 13 new tests; faster-whisper itself not run.",
     "0.72.0": "integrations/: stdlib Python SDK, dependency-free JS SDK (+ .d.mts), static site and strict-header server (:8090, /health), non-root Dockerfile, for the fleet integrations profile. SDKs expose only the v-ADMIN surface (no authorise/realise). docs/HOLON_DESK.md: Holon Desk was not found, so not built. 5 new tests.",
     "0.71.0": "clients/termux/quipu_mcp.py + edge_setup.sh: an edge device (Termux, or via Desktop Commander Remote) uses the same x_ProcessStudio MCP the VS Code/Open VSX extension registers. Client is stdlib; doctor verifies parity (exactly the five v-ADMIN tools, optional voice, fails if any tool could authorise/realise/approve/promote); proposals are held and labelled meta.edge_device; plain http only to private hosts; the token is never printed and never taken on the command line (0600 files, hidden prompt). docs/EDGE_DESKTOP_COMMANDER.md. 15 new tests.",

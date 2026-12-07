@@ -632,7 +632,40 @@ def _ps_propose(body: dict[str, Any], decision) -> tuple[int, dict[str, Any]]:
                                      reason=str(body.get("reason") or ""), meta=meta)
     except ValueError as exc:
         return 400, {"ok": False, "error": str(exc)}
-    return 200, {"ok": True, "held": True, "proposal": p.to_dict()}
+    from .x_process_studio import PROPOSED
+    return 200, {"ok": True, "held": p.status == PROPOSED, "status": p.status, "proposal": p.to_dict()}
+
+
+def _ps_rules_get() -> dict[str, Any]:
+    from . import permission_rules as pr
+    return {"ok": True, "mode": pr.get_mode(), "rules": pr.list_rules(), "audit": pr.audit(20),
+            "always_ask": {"tool_prefixes": list(pr.ALWAYS_ASK_TOOL_PREFIXES),
+                           "severities": list(pr.ALWAYS_ASK_SEVERITIES),
+                           "owner_roles": list(pr.ALWAYS_ASK_OWNER_ROLES)}}
+
+
+def _ps_rules_post(body: dict[str, Any], decision) -> tuple[int, dict[str, Any]]:
+    """Write a standing rule, remove one, or change the mode.  Operator sources only, signed: the same
+    gate as authorise.  The actor recorded is the verified source, never a name from the body."""
+    from . import permission_rules as pr
+    source, refusal = _ps_operator_gate(body, decision)
+    if refusal is not None:
+        return refusal
+    op = str(body.get("op") or "").strip()
+    try:
+        if op == "mode":
+            return 200, {"ok": True, **pr.set_mode(str(body.get("mode") or ""), source, str(body.get("reason") or ""))}
+        if op == "remove":
+            return 200, {"ok": True, "removed": pr.remove_rule(str(body.get("rule_id") or ""), source)}
+        if op in pr.EFFECTS:
+            ttl = body.get("ttl_s")
+            rule = pr.add_rule(op, str(body.get("tool") or ""), source, str(body.get("reason") or ""),
+                               sources=body.get("sources"), where=body.get("where"),
+                               ttl_s=None if ttl is None else float(ttl), max_uses=body.get("max_uses"))
+            return 200, {"ok": True, "rule": rule}
+    except (pr.RuleError, TypeError, ValueError) as exc:
+        return 400, {"ok": False, "error": str(exc)}
+    return 400, {"ok": False, "error": "op must be allow, ask, deny, remove or mode"}
 
 
 def _ps_operator_gate(body: dict[str, Any], decision) -> tuple[str, None] | tuple[None, tuple[int, dict[str, Any]]]:
@@ -1096,6 +1129,8 @@ class ObserverHandler(BaseHTTPRequestHandler):
                         "v033_synthetic_checks": checks,
                     }
                 self._send_json(200, saved)
+            elif parsed.path == "/process_studio/rules":
+                self._send_json(200, _ps_rules_get())
             elif parsed.path == "/process_studio":
                 # The x_ProcessStudio holon: MCP availability and the action
                 # ledger (read-only; staging and deciding are signed POSTs).
@@ -1197,6 +1232,8 @@ class ObserverHandler(BaseHTTPRequestHandler):
                 code, payload = _gw_bind(body, unbind=True)
             elif parsed.path == "/process_studio/propose":
                 code, payload = _ps_propose(body, decision)
+            elif parsed.path == "/process_studio/rules":
+                code, payload = _ps_rules_post(body, decision)
             elif parsed.path == "/process_studio/authorise":
                 code, payload = _ps_authorise(body, decision)
             elif parsed.path == "/process_studio/realise":
