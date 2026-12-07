@@ -4,6 +4,11 @@ All notable changes to **Supply Chain Architect** are documented here. Versions
 follow [Semantic Versioning](https://semver.org). The single source of
 truth for the version number is `src/quipu/_version.py`.
 
+## [0.75.0] - 2026-12-07
+
+### Added
+- **The closed loop** (`twin_loop.py`): external input updates a digital-twin scene; each open goal is tried virtually and staged as one held `robot.move_object` proposal; a person authorises; an adapter registered in code performs it; the next measurement closes the goal or the placement error is learned and the next command corrected. Physical tool families never go to Activepieces and are held, not faked, when no adapter exists. `GET /twin`, `POST /twin/observe`, `POST /twin/step`; `docs/TWIN_LOOP.md`. No real hardware adapter exists yet.
+
 ## [0.74.0] - 2026-12-07
 
 ### Added

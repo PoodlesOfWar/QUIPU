@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-__version__ = "0.74.0"
+__version__ = "0.75.0"
 __release__ = (
     "The Holon Hub worker: VNN output staged as Hub Holon actions (human-authorised, realised as governed HubCore tasks), "
     "and the Perceptopoly v-ADMIN voice, available only while a human Admin has it on."
@@ -8,6 +8,7 @@ __release__ = (
 __build_date__ = "2026-11-22"
 
 PHASES = {
+    "0.75.0": "twin_loop.py: the closed loop. External input (twin.observation/1, whitelisted and bounded) updates a twin scene; a step tries each open goal virtually (reach, payload, target clearance, lift-over path) and stages one held robot.move_object proposal per attempt; physical tool families always ask a person and are realised only through an adapter registered in code (held, not faked, when none; never via Activepieces); a goal closes only on a newer measurement inside tolerance that can resolve it; a miss is learned as a capped per-agent bias and the next command corrected; after 3 attempts it needs a person. GET /twin, POST /twin/observe, POST /twin/step. docs/TWIN_LOOP.md. 22 new tests against a stand-in world; no real hardware adapter exists.",
     "0.74.0": "permission_rules.py: modes (ask default, rules, locked) and owner-written allow/ask/deny rules for x_ProcessStudio, modelled on Claude Code permissions. Allow rules are reasoned, expiring, use-capped and tool-specific; only a human operator writes them (signed operator source or CLI; synthetic identities refused; never applies to its author's own proposals). Always-ask in code: critical severity, AGV, spoken notes, robot./agv./print./cnc./actuator. tools. Auto-authorisation goes through the same Gate 6 path with grant_ref RULE:<id>, is audited, and does not realise. A rules fault leaves the proposal held. GET/POST /process_studio/rules. docs/PERMISSION_RULES.md. 33 new tests.",
     "0.73.0": "voice_stt.py + clients/termux/quipu_voice.py: speak a note on a phone; a bearer-gated speech service (optional faster-whisper, fails closed, capped, temp clip deleted) transcribes it; the client shows the text and, on confirmation, stages one held hub.body_directive (severity info, role Anyone: the words choose nothing). Recording via Termux:API only if its flags are listed. docs/VOICE_EDGE.md. 13 new tests; faster-whisper itself not run.",
     "0.72.0": "integrations/: stdlib Python SDK, dependency-free JS SDK (+ .d.mts), static site and strict-header server (:8090, /health), non-root Dockerfile, for the fleet integrations profile. SDKs expose only the v-ADMIN surface (no authorise/realise). docs/HOLON_DESK.md: Holon Desk was not found, so not built. 5 new tests.",

@@ -548,6 +548,22 @@ def realise(proposal_id: str, mcp: ActivepiecesMCP | None = None, hub: Any = Non
     from . import hub_actions as _ha
     if _ha.is_hub_tool(p.tool):
         return _realise_hub(p, hub)
+    from . import twin_loop as _tw
+    if _tw.handles(p.tool):
+        # Physical tool families never go to Activepieces: they go to an adapter registered in code,
+        # and are held (not faked) when there is none.
+        r = _tw.realise(p.tool, p.arguments)
+        p.attempts += 1
+        if r["status"] == "realised":
+            p.status, p.realised_at, p.result, p.last_error = REALISED, time.time(), r["result"], ""
+            _save(p)
+            log.info("x_process_studio: %s realised (%s) under %s", p.proposal_id, p.tool, p.grant_ref)
+            return {"status": "realised", "proposal_id": p.proposal_id, "result": r["result"]}
+        p.last_error = r.get("error", "")
+        if r["status"] == "failed":
+            p.status = FAILED
+        _save(p)
+        return {"status": r["status"], "proposal_id": p.proposal_id, "error": p.last_error}
     client = mcp or ActivepiecesMCP()
     if not client.available():
         p.attempts += 1

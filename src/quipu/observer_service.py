@@ -636,6 +636,33 @@ def _ps_propose(body: dict[str, Any], decision) -> tuple[int, dict[str, Any]]:
     return 200, {"ok": True, "held": p.status == PROPOSED, "status": p.status, "proposal": p.to_dict()}
 
 
+def _twin_get(query: dict[str, list[str]]) -> tuple[int, dict[str, Any]]:
+    from . import twin_loop
+    sid = (query.get("scene") or [""])[0]
+    try:
+        if not sid:
+            return 200, {"ok": True, "scenes": twin_loop.list_scenes(), "adapters": twin_loop.adapters()}
+        return 200, {"ok": True, "scene": twin_loop.get_scene(sid), "adapters": twin_loop.adapters()}
+    except twin_loop.TwinError as exc:
+        return 400, {"ok": False, "error": str(exc)}
+
+
+def _twin_post(path: str, body: dict[str, Any], decision) -> tuple[int, dict[str, Any]]:
+    """External input to the twin (/twin/observe) and one pass of the loop (/twin/step).  Neither can run
+    anything physical: a step only tries moves virtually and stages held proposals."""
+    from . import twin_loop
+    source = (decision.source if decision is not None and getattr(decision, "source", None) else None) \
+        or _canonical_source(body.get("source"))
+    if source is None:
+        return 400, {"ok": False, "error": "requires source=" + "|".join(sorted(SOURCE_PROFILES))}
+    try:
+        if path == "/twin/observe":
+            return 200, {"ok": True, **twin_loop.observe(body.get("observation") or body, source)}
+        return 200, {"ok": True, **twin_loop.step(str(body.get("scene") or "default"))}
+    except twin_loop.TwinError as exc:
+        return 400, {"ok": False, "error": str(exc)}
+
+
 def _ps_rules_get() -> dict[str, Any]:
     from . import permission_rules as pr
     return {"ok": True, "mode": pr.get_mode(), "rules": pr.list_rules(), "audit": pr.audit(20),
@@ -1131,6 +1158,8 @@ class ObserverHandler(BaseHTTPRequestHandler):
                 self._send_json(200, saved)
             elif parsed.path == "/process_studio/rules":
                 self._send_json(200, _ps_rules_get())
+            elif parsed.path == "/twin":
+                self._send_json(*_twin_get(parse_qs(parsed.query)))
             elif parsed.path == "/process_studio":
                 # The x_ProcessStudio holon: MCP availability and the action
                 # ledger (read-only; staging and deciding are signed POSTs).
@@ -1234,6 +1263,8 @@ class ObserverHandler(BaseHTTPRequestHandler):
                 code, payload = _ps_propose(body, decision)
             elif parsed.path == "/process_studio/rules":
                 code, payload = _ps_rules_post(body, decision)
+            elif parsed.path in ("/twin/observe", "/twin/step"):
+                code, payload = _twin_post(parsed.path, body, decision)
             elif parsed.path == "/process_studio/authorise":
                 code, payload = _ps_authorise(body, decision)
             elif parsed.path == "/process_studio/realise":
