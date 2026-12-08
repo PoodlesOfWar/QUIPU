@@ -4,6 +4,24 @@ All notable changes to **Supply Chain Architect** are documented here. Versions
 follow [Semantic Versioning](https://semver.org). The single source of
 truth for the version number is `src/quipu/_version.py`.
 
+## [0.75.0] - 2026-12-07
+
+### Added
+- **The closed loop** (`twin_loop.py`): external input updates a digital-twin scene; each open goal is tried virtually and staged as one held `robot.move_object` proposal; a person authorises; an adapter registered in code performs it; the next measurement closes the goal or the placement error is learned and the next command corrected. Physical tool families never go to Activepieces and are held, not faked, when no adapter exists. `GET /twin`, `POST /twin/observe`, `POST /twin/step`; `docs/TWIN_LOOP.md`. No real hardware adapter exists yet.
+
+## [0.74.0] - 2026-12-07
+
+### Added
+- **Modes and standing rules** (`permission_rules.py`), modelled on Claude Code's permissions: `ask` (default), `rules`, `locked`; owner-written allow/ask/deny rules with precedence always-ask > deny > ask > allow. Allow rules need a reason, expire (max 30 days), are use-capped and name a specific tool family. Only a human operator can write them; a rule never covers its author's own proposals. Critical severity, AGV-addressed actions, spoken notes and physical tool families always ask. A rule authorises through the same Gate 6 path (`grant_ref = RULE:<id>`, audited) and never realises. `GET/POST /process_studio/rules`; `docs/PERMISSION_RULES.md`.
+
+### Changed
+- `POST /process_studio/propose` now returns `held` as the proposal's real state plus `status` (it was always `true`).
+
+## [0.73.0] - 2026-11-23
+
+### Added
+- **Voice notes from the edge.** `clients/termux/quipu_voice.py` records a clip (Termux:API), sends it to `voice_stt.py` (optional faster-whisper; bearer-gated, fails closed, size-capped), shows the transcript and, once confirmed, stages one *held* `hub.body_directive` at severity `info` for owner role `Anyone`. Speech cannot pick the tool, role or severity and is never an authorisation. `docs/VOICE_EDGE.md`; 13 tests. faster-whisper, a real microphone and a phone were not exercised.
+
 ## [0.72.0] - 2026-11-23
 
 ### Added

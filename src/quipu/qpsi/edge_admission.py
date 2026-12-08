@@ -94,7 +94,7 @@ STATS_FLUSH_S = 60.0
 MUTATING = {("POST", "/observe"), ("POST", "/feedback"), ("POST", "/anneal"), ("GET", "/anneal"),
             ("POST", "/lambda/clusters"), ("POST", "/relational"),
             ("POST", "/process_studio/propose"), ("POST", "/process_studio/authorise"),
-            ("POST", "/process_studio/realise"),
+            ("POST", "/process_studio/realise"), ("POST", "/process_studio/rules"), ("POST", "/twin/observe"), ("POST", "/twin/step"),
             ("POST", "/gard/wallet/bind"), ("POST", "/gard/wallet/unbind"),
             ("POST", "/deepmap/link"), ("POST", "/vnn/actions/stage")}
 H_SOURCE, H_TS, H_SIG = "X-Quipu-Source", "X-Quipu-Timestamp", "X-Quipu-Signature"
