@@ -96,7 +96,8 @@ MUTATING = {("POST", "/observe"), ("POST", "/feedback"), ("POST", "/anneal"), ("
             ("POST", "/process_studio/propose"), ("POST", "/process_studio/authorise"),
             ("POST", "/process_studio/realise"), ("POST", "/process_studio/rules"), ("POST", "/twin/observe"), ("POST", "/twin/step"),
             ("POST", "/gard/wallet/bind"), ("POST", "/gard/wallet/unbind"),
-            ("POST", "/deepmap/link"), ("POST", "/vnn/actions/stage")}
+            ("POST", "/deepmap/link"), ("POST", "/vnn/actions/stage"),
+            ("POST", "/epoch/verify"), ("POST", "/epoch/reset")}
 H_SOURCE, H_TS, H_SIG = "X-Quipu-Source", "X-Quipu-Timestamp", "X-Quipu-Signature"
 H_IDEM = "X-Quipu-Idempotency"
 # Headers a public front door adds (Cloudflare, reverse proxies).  A request
@@ -586,9 +587,28 @@ def edge() -> Edge:
     return _EDGE
 
 
-def cors_origin(origin: str | None) -> str | None:
+#: Read-only routes a page opened from a file (Origin: null) may call when the operator sets
+#: QUIPU_CORS_ALLOW_FILE=1. Unsigned and side-effect free; every MUTATING route stays out.
+FILE_READ_POSTS = frozenset({"/slm", "/classify", "/generate", "/epoch/propose"})
+FILE_ENV = "QUIPU_CORS_ALLOW_FILE"
+
+
+def _file_read_ok(method: str | None, path: str | None) -> bool:
+    if os.environ.get(FILE_ENV, "").strip().lower() not in ("1", "true", "yes", "on"):
+        return False
+    m, p = (method or "").upper(), path or ""
+    if (m, p) in MUTATING or ("POST", p) in MUTATING and m == "OPTIONS":
+        return False
+    if m == "GET":
+        return True
+    return m in ("POST", "OPTIONS") and p in FILE_READ_POSTS
+
+
+def cors_origin(origin: str | None, method: str | None = None, path: str | None = None) -> str | None:
     """The Origin to echo, or None.  Only origins bound in the grant, plus
-    ``QUIPU_CORS_ORIGINS`` (comma list, operator-set), are echoed."""
+    ``QUIPU_CORS_ORIGINS`` (comma list, operator-set), are echoed.  With QUIPU_CORS_ALLOW_FILE=1 a
+    page opened from a file (``Origin: null``) may also *read*: GETs and the unsigned read-only POSTs
+    in FILE_READ_POSTS. Writes from such a page still need ``null`` listed in QUIPU_CORS_ORIGINS."""
     o = (origin or "").rstrip("/")
     if not o:
         return None
@@ -600,7 +620,9 @@ def cors_origin(origin: str | None) -> str | None:
     if g:
         for v in g.origins.values():
             allowed.update(v)
-    return o if o in allowed else None
+    if o in allowed:
+        return o
+    return "null" if o == "null" and _file_read_ok(method, path) else None
 
 
 # ===========================================================================

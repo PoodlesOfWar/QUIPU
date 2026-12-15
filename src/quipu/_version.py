@@ -1,13 +1,14 @@
 from __future__ import annotations
 
-__version__ = "0.75.0"
+__version__ = "0.76.0"
 __release__ = (
-    "The Holon Hub worker: VNN output staged as Hub Holon actions (human-authorised, realised as governed HubCore tasks), "
-    "and the Perceptopoly v-ADMIN voice, available only while a human Admin has it on."
+    "Simulation epochs read by a Nonlinear Located SLM, judged against locked answers inside the myelin gate, "
+    "and run from outside by the stateless x-deepmap-ops orchestrator through the HubCore air-lock."
 )
-__build_date__ = "2026-11-22"
+__build_date__ = "2026-12-09"
 
 PHASES = {
+    "0.76.0": "located_slm.py: the Nonlinear Located SLM. A reader anchored at a torus cell and a 7-D point; a label scores alpha tanh(c/c0) + beta k + gamma tanh(g/g0), c the learned quipu-edge coupling between prompt and label tokens, k a Gaussian torus-distance locality kernel, g the anchor alignment; a tempered softmax gives the confidence, so an untrained brain answers 1/n. POST /slm {located}. sim_epochs.py: an epoch ledger in brain_kv; GET /epoch, POST /epoch/propose (reads), POST /epoch/verify and /epoch/reset (signed). Verify binds the SHA-256 of the locked answer set (a changed set is refused, 409), passes a proposal that is right with confidence above chance and at least 1/n + 0.9 m (1 - 1/n) for myelin index m, advances when the pass rate is at least max(0.5, m) and somnance is below 0.7, feeds ground truth (misses twice), runs a bounded training round, and on advance moves the anchor toward the verified answers by 0.5 m. Orchestrated from outside by x-deepmap-ops (Perceptopoly holons/x_deepmap/ops). 10 new tests.",
     "0.75.0": "twin_loop.py: the closed loop. External input (twin.observation/1, whitelisted and bounded) updates a twin scene; a step tries each open goal virtually (reach, payload, target clearance, lift-over path) and stages one held robot.move_object proposal per attempt; physical tool families always ask a person and are realised only through an adapter registered in code (held, not faked, when none; never via Activepieces); a goal closes only on a newer measurement inside tolerance that can resolve it; a miss is learned as a capped per-agent bias and the next command corrected; after 3 attempts it needs a person. GET /twin, POST /twin/observe, POST /twin/step. docs/TWIN_LOOP.md. 22 new tests against a stand-in world; no real hardware adapter exists.",
     "0.74.0": "permission_rules.py: modes (ask default, rules, locked) and owner-written allow/ask/deny rules for x_ProcessStudio, modelled on Claude Code permissions. Allow rules are reasoned, expiring, use-capped and tool-specific; only a human operator writes them (signed operator source or CLI; synthetic identities refused; never applies to its author's own proposals). Always-ask in code: critical severity, AGV, spoken notes, robot./agv./print./cnc./actuator. tools. Auto-authorisation goes through the same Gate 6 path with grant_ref RULE:<id>, is audited, and does not realise. A rules fault leaves the proposal held. GET/POST /process_studio/rules. docs/PERMISSION_RULES.md. 33 new tests.",
     "0.73.0": "voice_stt.py + clients/termux/quipu_voice.py: speak a note on a phone; a bearer-gated speech service (optional faster-whisper, fails closed, capped, temp clip deleted) transcribes it; the client shows the text and, on confirmation, stages one held hub.body_directive (severity info, role Anyone: the words choose nothing). Recording via Termux:API only if its flags are listed. docs/VOICE_EDGE.md. 13 new tests; faster-whisper itself not run.",

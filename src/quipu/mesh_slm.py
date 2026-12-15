@@ -2594,6 +2594,7 @@ _REGION_RULES: tuple[tuple[str, str], ...] = (
     ("corpus_", "reading"),
     ("loadopoly", "operations"), ("bakugo", "operations"), ("stockopoly", "operations"),
     ("jobhawk", "operations"), ("supply-chain-brain", "operations"), ("hubcore", "operations"),
+    ("x-mrp", "operations"),
     ("hub-floor", "operations"), ("market", "operations"),
 )
 

@@ -28,6 +28,12 @@ Endpoints (all JSON unless noted):
     POST /feedback            {source, expected, observed?, confidence?}
     GET  /relational          kept relational records (?source=, ?source=&entity=)
     POST /relational          {source, relational}: keep a record without feeding any text to the mesh
+    POST /slm {located: name} classify through the Nonlinear Located SLM (located_slm.py)
+    GET  /api/v1/deepmap/epochs/state?sim=X[&attempt=]  epoch state, the single source of truth (alias GET /epoch)
+    POST /epoch/propose       {sim, tasks}: the located reader's proposal per task (reads only)
+    POST /epoch/verify        signed {sim, attempt, tasks, proposals, locked, myelin_index, somnance}: judge, commit
+                              atomically, train; a retried attempt resumes or replays (crash-safe)
+    POST /epoch/reset         signed {sim}: unbind the locked answers, epoch back to 0
                               (a coordinator's result is generated, so it is shared, not learned)
     GET  /digest              today's learning digest (text/plain)
 
@@ -60,7 +66,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, Optional
 from urllib.parse import parse_qs, urlparse
 
-from . import brain_kv, hideout_mesh, mesh_slm, world_model, security
+from . import brain_kv, hideout_mesh, located_slm, mesh_slm, sim_epochs, world_model, security
 from .qpsi import edge_admission
 from ._version import __version__
 from .local_store import db_path
@@ -100,6 +106,16 @@ SOURCE_PROFILES: dict[str, dict[str, Any]] = {
         "axis": "brain",
         "axis_source": "supply-chain-brain/arxiv/hideout-mesh",
         "sibling": "hubcore",
+    },
+    # x_MRP (Holon Hub material planning module and its Case Study Workbench): derived planning records,
+    # located-reader epochs and governed proposals.  Analytical, like the Supply Chain Brain it pairs with;
+    # routed by the ("research", 4) marker to the brain axis.  Never rows, names or file contents.
+    "x-mrp": {
+        "kind": "material_planning",
+        "axis": "brain",
+        "axis_source": "x-mrp/research/hideout-mesh",
+        "sibling": "supply-chain-brain",
+        "siblings": ["supply-chain-brain", "stockopoly"],
     },
     "hubcore": {
         "kind": "governance",
@@ -170,6 +186,10 @@ _ALIASES = {
     "scb_brain": "supply-chain-brain",
     "supply_chain_brain": "supply-chain-brain",
     "supply-chain": "supply-chain-brain",
+    "x_mrp": "x-mrp",
+    "xmrp": "x-mrp",
+    "mrp": "x-mrp",
+    "holon-hub-mrp": "x-mrp",
     "hub": "hubcore",
     "hub-core": "hubcore",
     "hub_core": "hubcore",
@@ -919,6 +939,17 @@ def _slm(body: dict[str, Any], endpoint_kind: str | None = None) -> tuple[int, d
         specialist = body.get("specialist")
         decision = type("D", (), {"model_id": "mesh-slm/torus-quipu-7d", "score": 0.85})()
         kind = endpoint_kind or body.get("kind")
+        located = body.get("located")
+        if located is not None and kind == "classify":
+            # The Nonlinear Located SLM: same brain, read from one place on the torus,
+            # with the prompt coupled to each label through learned quipu edges.
+            if not located_slm.valid_name(located):
+                return 400, {"ok": False, "error": "located must be a reader name (a-z, 0-9, _ . -)"}
+            try:
+                return 200, {"ok": True, "result": located_slm.classify(
+                    located, str(body.get("prompt") or body.get("text") or ""), list(body.get("labels") or []))}
+            except ValueError as exc:
+                return 400, {"ok": False, "error": str(exc)}
 
         if kind == "classify":
             labels = body.get("labels") or []
@@ -950,6 +981,46 @@ def _slm(body: dict[str, Any], endpoint_kind: str | None = None) -> tuple[int, d
         return 503, {"ok": False, "error": f"MeshSLMUnavailable: {exc}"}
     except Exception as exc:
         return 500, {"ok": False, "error": str(exc)}
+
+
+def _epoch_status(sim: str, attempt: str | None = None) -> tuple[int, dict[str, Any]]:
+    """GET /api/v1/deepmap/epochs/state?sim=[&attempt=] (alias GET /epoch) - the single source of truth
+    for a simulation's epochs: ledger, the attempt left open by a dead worker, recent committed
+    attempts (and one attempt's stored result), and the located reader's anchor."""
+    if not located_slm.valid_name(sim):
+        return 400, {"ok": False, "error": "epoch state requires ?sim=<name> (a-z, 0-9, _ . -)"}
+    if attempt is not None and not sim_epochs.ATTEMPT_RE.match(attempt):
+        return 400, {"ok": False, "error": "attempt must match " + sim_epochs.ATTEMPT_RE.pattern}
+    return 200, sim_epochs.state(sim, attempt)
+
+
+def _epoch_propose(body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+    """POST /epoch/propose - the located reader's proposal per task. Reads only."""
+    sim = body.get("sim")
+    if not located_slm.valid_name(sim):
+        return 400, {"ok": False, "error": "sim is required (a-z, 0-9, _ . -)"}
+    try:
+        return 200, sim_epochs.propose(sim, body.get("tasks"))
+    except ValueError as exc:
+        return 400, {"ok": False, "error": str(exc)}
+
+
+def _epoch_verify(body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+    """POST /epoch/verify (signed) - judge proposals against locked answers, train, advance."""
+    sim = body.get("sim")
+    if not located_slm.valid_name(sim):
+        return 400, {"ok": False, "error": "sim is required (a-z, 0-9, _ . -)"}
+    prof = SOURCE_PROFILES.get(_canonical_source(body.get("source")) or "")
+    body = dict(body, feed_source=prof["axis_source"] if prof else None)
+    return sim_epochs.verify(sim, body)
+
+
+def _epoch_reset(body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+    """POST /epoch/reset (signed) - unbind the locked answers and return to epoch 0."""
+    sim = body.get("sim")
+    if not located_slm.valid_name(sim):
+        return 400, {"ok": False, "error": "sim is required (a-z, 0-9, _ . -)"}
+    return 200, sim_epochs.reset(sim)
 
 
 def _world_model_transition(body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
@@ -1033,7 +1104,7 @@ class ObserverHandler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         # CORS: echo only origins the operator bound (grant browser_origins or
         # QUIPU_CORS_ORIGINS) — never "*", which let any open web page write here.
-        allow = edge_admission.cors_origin(self.headers.get("Origin"))
+        allow = edge_admission.cors_origin(self.headers.get("Origin"), self.command, urlparse(self.path).path)
         if allow:
             self.send_header("Access-Control-Allow-Origin", allow)
             self.send_header("Vary", "Origin")
@@ -1120,6 +1191,10 @@ class ObserverHandler(BaseHTTPRequestHandler):
                 self._send_json(200, edge_admission.edge().status())
             elif parsed.path == "/relational":
                 code, payload = _relational(parse_qs(parsed.query))
+                self._send_json(code, payload)
+            elif parsed.path in ("/epoch", "/api/v1/deepmap/epochs/state"):
+                qs = parse_qs(parsed.query)
+                code, payload = _epoch_status((qs.get("sim") or [""])[0], (qs.get("attempt") or [None])[0])
                 self._send_json(code, payload)
             elif parsed.path == "/entirety":
                 from . import entirety_service
@@ -1243,6 +1318,12 @@ class ObserverHandler(BaseHTTPRequestHandler):
                 code, payload = 200, world_model.annealing_cycle()
             elif parsed.path == "/slm":
                 code, payload = _slm(body)
+            elif parsed.path == "/epoch/propose":
+                code, payload = _epoch_propose(body)
+            elif parsed.path == "/epoch/verify":
+                code, payload = _epoch_verify(body)
+            elif parsed.path == "/epoch/reset":
+                code, payload = _epoch_reset(body)
             elif parsed.path == "/classify":
                 code, payload = _slm(body, endpoint_kind="classify")
             elif parsed.path == "/generate":
