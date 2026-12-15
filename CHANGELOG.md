@@ -4,6 +4,17 @@ All notable changes to **Supply Chain Architect** are documented here. Versions
 follow [Semantic Versioning](https://semver.org). The single source of
 truth for the version number is `src/quipu/_version.py`.
 
+## [0.76.0] - 2026-12-09
+
+### Added
+- **Nonlinear Located SLM** (`located_slm.py`): a reader of the shared mesh SLM anchored at one place on the torus (a cell and a 7-D point). A label's score combines the learned quipu-edge coupling between the prompt and the label, a Gaussian locality kernel around the anchor and the anchor alignment, each saturated (tanh), then a tempered softmax. Unlike `slm_caller`'s classify, the prompt changes the answer, and an untrained brain says so (confidence 1/n). Reached through `POST /slm` with `"located": "<name>"`.
+- **Simulation epochs** (`sim_epochs.py`): `GET /epoch?sim=`, `POST /epoch/propose` (reads only), `POST /epoch/verify` and `POST /epoch/reset` (signed). Verify binds the locked answer set by hash (a changed set is refused with 409 until an operator resets), applies the myelin gate (pass = right and confidence at least `1/n + 0.9·m·(1−1/n)`, above chance), advances the epoch when the pass rate is at least `max(0.5, m)` and somnance is below 0.7, feeds the ground truth back (misses twice), runs a bounded training round, and on advance moves the reader's anchor toward the verified answers by `0.5·m`. It never contacts HubCore and never accepts a HubCore task.
+- **Crash-safe epochs.** Every verify carries an attempt id and runs in two atomic writes: the judgment (verdicts, proposals, the myelin and somnance used) is journaled as `inflight`, then one SQLite transaction writes the training text, the moved anchor and the ledger and clears it. A worker or this process killed at any point loses nothing and applies nothing twice: a judged attempt resumes with its journaled inputs, a committed one replays its stored result.
+- `GET /api/v1/deepmap/epochs/state?sim=[&attempt=]` (alias `GET /epoch`): the single source of truth for a simulation's epochs (ledger, the attempt left open, recent committed attempts and their stored results, the anchor).
+- `QUIPU_CORS_ALLOW_FILE=1`: a page opened from a file (`Origin: null`) may read (GETs and the unsigned read-only POSTs `/slm`, `/classify`, `/generate`, `/epoch/propose`). Writes from such a page still need `null` in `QUIPU_CORS_ORIGINS`.
+- **x_MRP is its own source.** Profile `x-mrp` (kind `material_planning`, brain axis, sibling `supply-chain-brain`, aliases `x_mrp`, `mrp`, `xmrp`, `holon-hub-mrp`), counted in the operations region. Epoch training text is tagged with the sender's profile, so its axis and region are attributed to the holon that trained it.
+- Run from outside by **x-deepmap-ops** (Perceptopoly `holons/x_deepmap/ops/x_deepmap_ops.py`), a stateless orchestrator that seeds a HubCore task per tick, holds the proposals on it, verifies here, and reports a numeric `telemetry.event` through the HubCore air-lock.
+
 ## [0.75.0] - 2026-12-07
 
 ### Added
